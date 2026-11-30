@@ -1,6 +1,7 @@
 package com.poseidon.tacz_betterexplosion;
 
 import com.mojang.logging.LogUtils;
+import com.poseidon.tacz_betterexplosion.compat.LrTacticalCompat;
 import com.poseidon.tacz_betterexplosion.config.ClientConfig;
 import com.poseidon.tacz_betterexplosion.config.ServerConfig;
 import com.poseidon.tacz_betterexplosion.explosion.BlockPass;
@@ -21,6 +22,7 @@ public class TaczBetterExplosion {
         context.registerConfig(ModConfig.Type.SERVER, ServerConfig.SPEC);
         context.registerConfig(ModConfig.Type.CLIENT, ClientConfig.SPEC);
         MinecraftForge.EVENT_BUS.register(BlockPass.class);
+        MinecraftForge.EVENT_BUS.register(LrTacticalCompat.class);
         ModParticles.REGISTER.register(context.getModEventBus());
         ModSounds.REGISTER.register(context.getModEventBus());
         context.getModEventBus().addListener(TaczBetterExplosion::onCommonSetup);

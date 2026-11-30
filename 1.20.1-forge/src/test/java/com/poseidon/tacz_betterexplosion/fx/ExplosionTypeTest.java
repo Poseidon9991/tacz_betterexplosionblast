@@ -41,6 +41,17 @@ class ExplosionTypeTest {
     }
 
     @Test
+    void classifiesThrownExplosivesWithOverridesAndRadiusFallback() {
+        assertEquals(ExplosionType.GRENADE, ExplosionType.classifyThrowable("lrtactical:m67", 5.5F, List.of()));
+        assertEquals(ExplosionType.GRENADE, ExplosionType.classifyThrowable("apdf:kh_vog30", 5.0F, List.of()));
+        assertEquals(ExplosionType.HEAVY, ExplosionType.classifyThrowable("apdf:kh_fab9000m54", 80.0F, List.of()));
+        assertEquals(ExplosionType.HEAVY, ExplosionType.classifyThrowable("apdf:kh_tm62m", 12.0F, List.of()));
+        assertEquals(ExplosionType.HEAVY,
+                ExplosionType.classifyThrowable("lrtactical:c4", 7.5F, List.of("lrtactical:c4=HEAVY")));
+        assertEquals(ExplosionType.GRENADE, ExplosionType.classifyThrowable(null, 4.5F, List.of()));
+    }
+
+    @Test
     void typesAreDistinct() {
         assertTrue(ExplosionType.GRENADE.look.shrapnel() > ExplosionType.ROCKET.look.shrapnel());
         assertTrue(ExplosionType.ROCKET.look.fireball() > ExplosionType.GRENADE.look.fireball());

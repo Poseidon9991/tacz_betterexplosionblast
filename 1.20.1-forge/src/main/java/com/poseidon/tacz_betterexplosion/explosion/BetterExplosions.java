@@ -1,6 +1,7 @@
 package com.poseidon.tacz_betterexplosion.explosion;
 
 import com.poseidon.tacz_betterexplosion.TaczBetterExplosion;
+import com.poseidon.tacz_betterexplosion.compat.LrTacticalCompat;
 import com.poseidon.tacz_betterexplosion.config.ServerConfig;
 import com.poseidon.tacz_betterexplosion.fx.ExplosionFx;
 import com.poseidon.tacz_betterexplosion.fx.ExplosionType;
@@ -88,6 +89,10 @@ public final class BetterExplosions {
     private static ExplosionType classify(ExplosionContext ctx) {
         if (ctx.exploder() instanceof EntityKineticBullet bullet && bullet.getAmmoId() != null) {
             return ExplosionType.classify(bullet.getAmmoId().toString(), ServerConfig.ammoTypes());
+        }
+        if (LrTacticalCompat.isThrowable(ctx.exploder())) {
+            String id = LrTacticalCompat.throwableId(ctx.exploder());
+            return ExplosionType.classifyThrowable(id, ctx.radius(), ServerConfig.ammoTypes());
         }
         return ExplosionType.STANDARD;
     }

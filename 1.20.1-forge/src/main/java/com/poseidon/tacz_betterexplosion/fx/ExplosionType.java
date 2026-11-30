@@ -132,6 +132,19 @@ public enum ExplosionType {
         return STANDARD;
     }
 
+    /**
+     * Picks the type of a thrown explosive (e.g. an LR Tactical grenade): respects explicit {@code overrides}
+     * and keywords first, then defaults large blasts ({@code radius >= 10}) to {@link #HEAVY} and normal
+     * throwables to {@link #GRENADE}.
+     */
+    public static ExplosionType classifyThrowable(String throwableId, float radius, List<? extends String> overrides) {
+        ExplosionType classified = classify(throwableId, overrides);
+        if (classified != STANDARD) {
+            return classified;
+        }
+        return radius >= 10.0F ? HEAVY : GRENADE;
+    }
+
     private static boolean containsAny(String id, List<String> keys) {
         for (String key : keys) {
             if (id.contains(key)) {
