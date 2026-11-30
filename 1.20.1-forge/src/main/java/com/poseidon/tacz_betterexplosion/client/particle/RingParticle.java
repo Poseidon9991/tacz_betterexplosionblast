@@ -31,6 +31,7 @@ public final class RingParticle extends FxParticle {
     private float tintG = 0.72F;
     private float tintB = 0.60F;
     private boolean emberScorch;
+    private boolean airShock;
     private Direction normal = Direction.UP;
 
     RingParticle(
@@ -61,6 +62,15 @@ public final class RingParticle extends FxParticle {
         this.lifetime = 14;
     }
 
+    /** Fast translucent camera-facing shockwave ring for mid-air detonations. */
+    public void setAirShockwave() {
+        this.airShock = true;
+        this.lifetime = 10;
+        this.tintR = 0.92F;
+        this.tintG = 0.94F;
+        this.tintB = 0.96F;
+    }
+
     @Override
     public ParticleRenderType getRenderType() {
         return this.emberScorch ? FxRenderTypes.ADDITIVE : ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
@@ -79,6 +89,9 @@ public final class RingParticle extends FxParticle {
         if (this.emberScorch) {
             return this.quadSize * (0.35F + 0.65F * easeOutCubic(t));
         }
+        if (this.airShock) {
+            return this.quadSize * (0.25F + 0.75F * easeOutCubic(t));
+        }
         return this.quadSize * easeOutCubic(t);
     }
 
@@ -92,7 +105,8 @@ public final class RingParticle extends FxParticle {
         }
         setColor(this.tintR, this.tintG, this.tintB);
         float remaining = 1.0F - t;
-        this.alpha = MAX_ALPHA * remaining * Mth.sqrt(remaining);
+        float maxA = this.airShock ? 0.42F : MAX_ALPHA;
+        this.alpha = maxA * remaining * Mth.sqrt(remaining);
     }
 
     @Override
@@ -100,6 +114,10 @@ public final class RingParticle extends FxParticle {
 
     @Override
     protected void emit(VertexConsumer buffer, Camera camera, float partialTicks, float cx, float cy, float cz) {
+        if (this.airShock) {
+            super.emit(buffer, camera, partialTicks, cx, cy, cz);
+            return;
+        }
         float h = this.renderSize;
         float x = cx + this.normal.getStepX() * LIFT;
         float y = cy + this.normal.getStepY() * LIFT;

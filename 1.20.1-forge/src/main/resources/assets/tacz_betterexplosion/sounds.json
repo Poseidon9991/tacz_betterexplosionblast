@@ -10,6 +10,11 @@
         "name": "tacz_betterexplosion:close_blast2",
         "attenuation_distance": 160,
         "preload": true
+      },
+      {
+        "name": "tacz_betterexplosion:close_blast3",
+        "attenuation_distance": 160,
+        "preload": true
       }
     ],
     "subtitle": "subtitles.tacz_betterexplosion.explosion"
@@ -17,7 +22,12 @@
   "explosion_mid": {
     "sounds": [
       {
-        "name": "tacz_betterexplosion:mid_blast",
+        "name": "tacz_betterexplosion:mid_blast1",
+        "attenuation_distance": 320,
+        "preload": true
+      },
+      {
+        "name": "tacz_betterexplosion:mid_blast2",
         "attenuation_distance": 320,
         "preload": true
       }
@@ -27,12 +37,42 @@
   "explosion_far": {
     "sounds": [
       {
-        "name": "tacz_betterexplosion:far_rumble",
+        "name": "tacz_betterexplosion:far_rumble1",
+        "attenuation_distance": 512,
+        "preload": true
+      },
+      {
+        "name": "tacz_betterexplosion:far_rumble2",
         "attenuation_distance": 512,
         "preload": true
       }
     ],
     "subtitle": "subtitles.tacz_betterexplosion.explosion_distant"
+  },
+  "explosion_underwater": {
+    "sounds": [
+      {
+        "name": "tacz_betterexplosion:underwater_blast",
+        "attenuation_distance": 192,
+        "preload": true
+      }
+    ],
+    "subtitle": "subtitles.tacz_betterexplosion.explosion_underwater"
+  },
+  "debris_fall": {
+    "sounds": [
+      {
+        "name": "tacz_betterexplosion:debris_fall1",
+        "attenuation_distance": 48,
+        "preload": true
+      },
+      {
+        "name": "tacz_betterexplosion:debris_fall2",
+        "attenuation_distance": 48,
+        "preload": true
+      }
+    ],
+    "subtitle": "subtitles.tacz_betterexplosion.debris_fall"
   },
   "rocket_fly": {
     "sounds": [
@@ -53,6 +93,11 @@
       },
       {
         "name": "tacz_betterexplosion:shrapnel_whiz2",
+        "attenuation_distance": 48,
+        "preload": true
+      },
+      {
+        "name": "tacz_betterexplosion:shrapnel_whiz3",
         "attenuation_distance": 48,
         "preload": true
       }

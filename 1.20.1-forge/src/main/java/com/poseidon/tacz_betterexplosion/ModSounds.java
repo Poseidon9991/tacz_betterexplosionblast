@@ -21,6 +21,10 @@ public final class ModSounds {
             REGISTER.register("explosion_mid", () -> SoundEvent.createVariableRangeEvent(id("explosion_mid")));
     public static final RegistryObject<SoundEvent> EXPLOSION_FAR =
             REGISTER.register("explosion_far", () -> SoundEvent.createVariableRangeEvent(id("explosion_far")));
+    public static final RegistryObject<SoundEvent> EXPLOSION_UNDERWATER =
+            REGISTER.register("explosion_underwater", () -> SoundEvent.createVariableRangeEvent(id("explosion_underwater")));
+    public static final RegistryObject<SoundEvent> DEBRIS_FALL =
+            REGISTER.register("debris_fall", () -> SoundEvent.createVariableRangeEvent(id("debris_fall")));
     public static final RegistryObject<SoundEvent> ROCKET_FLY =
             REGISTER.register("rocket_fly", () -> SoundEvent.createVariableRangeEvent(id("rocket_fly")));
     public static final RegistryObject<SoundEvent> SHRAPNEL_WHIZ =

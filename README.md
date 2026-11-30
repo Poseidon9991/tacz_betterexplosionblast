@@ -11,7 +11,7 @@ Explosions:
 - TaCZ damage stops at the explosion radius. This mod reaches out to `reachMultiplier` times the radius with distance falloff, and reduces damage through cover instead of treating line-of-sight as all or nothing.
 - TaCZ plays one vanilla explosion effect per blast. This mod builds a layered effect per explosion type (standard, grenade, rocket, heavy) and per hit surface (floor, wall, ceiling, air), plus an underwater variant.
 - TaCZ culls detonations beyond 64 blocks entirely. This mod keeps particles visible to 384 blocks by tier and shows a Far LOD flash and smoke pillar out to 512 blocks.
-- Vanilla explosion sounds are replaced by real recorded blasts in close/mid/far bands, delayed by distance to simulate travel time, with indoor reverb tails in enclosed rooms or caves, near-miss shrapnel whiz sounds, and a short ear-muffle with ringing when a blast detonates close to you.
+- Vanilla explosion sounds are replaced by original procedurally synthesized blasts in close/mid/far bands, delayed by distance to simulate travel time, with indoor reverb tails in enclosed rooms or caves, dedicated underwater hydro-acoustic detonations, falling debris patter, near-miss shrapnel whiz sounds, and a short ear-muffle with ringing when a blast detonates close to you.
 - Screen shake and a close-range white flash, both configurable.
 
 Rockets and RPGs, where base TaCZ has the most gaps:
@@ -171,17 +171,12 @@ Output: `1.20.1-forge/build/libs/tacz_betterexplosion-<version>.jar`.
 Compile-time dependency jar (not committed, see `.gitignore`) goes in `1.20.1-forge/libs/`:
 `tacz-1.20.1-1.1.8-hotfix2.jar`.
 
-## Credits
+## Audio & Visual Assets
 
-Sound effects:
+All sound effects (`.ogg`, mono 44.1 kHz Ogg Vorbis) and particle flipbook textures (`.png`) in this repository are **100% original and procedurally generated** under the repository's MIT license — no third-party recordings or external asset dependencies:
 
-- `close_blast1.ogg`, `mid_blast.ogg`: "2 High Quality Explosions" by Michel Baradari (apollo-music.de), via OpenGameArt.org. License: [CC-BY 3.0](https://creativecommons.org/licenses/by/3.0/). Source: https://opengameart.org/content/2-high-quality-explosions
-- `close_blast2.ogg`: "Big Explosion" (DeathFlash, Yo Frankie!) by Blender Foundation, via OpenGameArt.org. License: [CC-BY 3.0](https://creativecommons.org/licenses/by/3.0/). Source: https://opengameart.org/content/big-explosion
-- `far_rumble.ogg`: "Muffled Distant Explosion" by NenadSimic, via OpenGameArt.org. License: [CC0](https://creativecommons.org/publicdomain/zero/1.0/). Source: https://opengameart.org/content/muffled-distant-explosion
-- `rocket_fly.ogg`: rocket in-flight whoosh and propulsion audio (SuperbWarfare).
-- `shrapnel_whiz1.ogg`, `shrapnel_whiz2.ogg`: procedurally synthesized supersonic fragment pass-by audio (MIT).
-
-Source recordings were downmixed to mono, silence-trimmed, high-passed, EQ-shaped, soft-limited and encoded to Ogg Vorbis for in-game 3D playback.
+- Sound effects (`close_blast1..3`, `mid_blast1..2`, `far_rumble1..2`, `underwater_blast`, `debris_fall1..2`, `rocket_fly`, `shrapnel_whiz1..3`, `ear_ring`): synthesized via `.agents/skills/sfx-synth/scripts/synth_sfx.py`.
+- Particle textures & dissipation flipbooks (`smoke_a_0..7`, `smoke_b_0..7`, `dust_0..7`, `fire_puff_0..3`, `ring`, `flash`, `spark`, `shrapnel`): generated via `.agents/skills/vfx-textures/scripts/gen_particles.py`.
 
 ## License
 

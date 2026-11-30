@@ -159,6 +159,9 @@ public final class ExplosionVfx {
             // Underwater the fireball layer is dropped, not redistributed.
             spawned += spawnFireball(engine, counts.get(FxBudget.Layer.FIREBALL), rand, ox, oy, oz, r, factor,
                     kind == Surface.AIR ? null : a, frame);
+            if (kind == Surface.AIR && quality.allows(FxBudget.Layer.DUST)) {
+                spawned += spawnAirShockRing(engine, ox, oy, oz, 1.35F * r * factor);
+            }
         }
         if (underwater) {
             spawned += spawnFrothStem(engine, counts.get(FxBudget.Layer.STEM), rand, cx, cy, cz, r, factor);
@@ -177,11 +180,10 @@ public final class ExplosionVfx {
         } else {
             if (groundFx) {
                 int dust = counts.get(FxBudget.Layer.DUST);
-                // Air blasts split the dust budget into a ground shock ring and the scattered cloud.
+                // Air blasts split the dust budget into a fast ground shock ring (tick 0) and a lingering
+                // billowing ground blanket (staggered 2 ticks behind the shock front).
                 int ringCount = FxBudget.ringDustCount(dust);
                 int cloudShare = Math.max(dust / 2 + 2, dust - ringCount);
-                spawned += spawnDust(engine, cloudShare, rand, level, cx, cz, groundY, r, factor, groundState,
-                        false, groundMul);
                 if (quality.allows(FxBudget.Layer.DUST)) {
                     // Flat expanding dust shock ring + inner glowing ember scorch ring on the ground
                     float[] tint = dustTint(level, BlockPos.containing(cx, groundY - 0.01, cz), groundState, false);
@@ -191,6 +193,18 @@ public final class ExplosionVfx {
                 if (ringCount > 0) {
                     spawned += spawnDustRing(engine, ringCount, rand, level, cx, cz, groundY, r, factor, groundState,
                             groundMul, 1.0);
+                }
+                if (cloudShare > 0) {
+                    long dustSeed = rand.nextLong();
+                    FxState.schedule(2, () -> {
+                        Minecraft mc = Minecraft.getInstance();
+                        if (mc.level == null) {
+                            return;
+                        }
+                        int n = spawnDust(mc.particleEngine, cloudShare, RandomSource.create(dustSeed), mc.level,
+                                cx, cz, groundY, r, factor, groundState, false, groundMul);
+                        FxState.addSpawned(n);
+                    });
                 }
                 spawned += spawnDebris(engine, (int) Math.round(counts.get(FxBudget.Layer.DEBRIS) * groundMul), rand,
                         level, UP_FRAME, cx, groundY, cz, 0.25, r, factor, groundState);
@@ -218,9 +232,24 @@ public final class ExplosionVfx {
             // Sparks and shrapnel fly out of the surface (hemisphere around the normal); an air burst with no
             // ground nearby is a full sphere, with ground near it is biased up.
             double[] burstAxis = kind == Surface.AIR ? (groundFx ? UP_AXIS : null) : a;
-            spawned += spawnSparks(engine, counts.get(FxBudget.Layer.SPARKS), rand, ox, oy, oz,
-                    burstAxis == null ? UP_AXIS : burstAxis);
+            double[] sparkAxis = burstAxis == null ? UP_AXIS : burstAxis;
+            spawned += spawnSparks(engine, counts.get(FxBudget.Layer.SPARKS), rand, ox, oy, oz, sparkAxis);
             spawned += spawnShrapnel(engine, counts.get(FxBudget.Layer.SHRAPNEL), rand, ox, oy, oz, r, burstAxis);
+            if (tier.ordinal() >= ExplosionTier.MEDIUM.ordinal()
+                    && quality.allows(FxBudget.Layer.SPARKS)
+                    && counts.get(FxBudget.Layer.SPARKS) > 0) {
+                int emberCount = Math.min(10, 3 + tier.ordinal() * 2);
+                long emberSeed = rand.nextLong();
+                FxState.schedule(5, () -> {
+                    Minecraft mc = Minecraft.getInstance();
+                    if (mc.level == null) {
+                        return;
+                    }
+                    int n = spawnRisingEmbers(mc.particleEngine, emberCount, RandomSource.create(emberSeed),
+                            ox, oy, oz, r, sparkAxis);
+                    FxState.addSpawned(n);
+                });
+            }
         }
 
         return spawned;
@@ -303,6 +332,15 @@ public final class ExplosionVfx {
             scorchRing.setEmberScorch();
         }
         return scorchP == null ? 0 : 1;
+    }
+
+    /** Fast translucent camera-facing condensation shockwave ring for mid-air bursts. */
+    private static int spawnAirShockRing(ParticleEngine engine, double x, double y, double z, float size) {
+        Particle ringP = create(engine, ModParticles.RING.get(), x, y, z, 0.0, 0.0, 0.0, size, 0);
+        if (ringP instanceof RingParticle ringParticle) {
+            ringParticle.setAirShockwave();
+        }
+        return ringP == null ? 0 : 1;
     }
 
     /**
@@ -407,55 +445,29 @@ public final class ExplosionVfx {
             case WALL -> 0.4F;
             case CEILING -> 0.0F;
         };
+        float glowScale = look.tint() != null ? 0.35F : 1.0F;
         int spawned = 0;
-        for (int i = 0; i < total; i++) {
-            double[] t = tangentDir(rand, frame);
-            double x, y, z, xd, yd, zd;
-            float scale;
-            if (i < burstEnd) {
-                double[] dir = unitDir(rand);
-                if (!air) {
-                    dir = reflectInto(dir, a);
-                }
-                double dist = r * 0.18 * rand.nextDouble();
-                double speed = (0.07 + rand.nextDouble() * 0.10) * vScale;
-                double along = air ? 0.0 : 0.1 * r;
-                x = cx + dir[0] * dist + a[0] * along;
-                y = cy + dir[1] * dist + a[1] * along;
-                z = cz + dir[2] * dist + a[2] * along;
-                double push = air ? 0.0 : 0.03 * vScale;
-                xd = dir[0] * speed + a[0] * push;
-                yd = dir[1] * speed * (air ? 1.0 : 0.8) + a[1] * push + (air ? 0.02 * vScale : 0.0);
-                zd = dir[2] * speed + a[2] * push;
-                scale = (float) (r * (0.40 + rand.nextDouble() * 0.28) * sizeF);
-            } else if (i < columnEnd) {
-                double dist = r * 0.12 * Math.sqrt(rand.nextDouble());
-                double along = r * 0.10 * rand.nextDouble();
-                x = cx + t[0] * dist + a[0] * along;
-                y = cy + t[1] * dist + a[1] * along;
-                z = cz + t[2] * dist + a[2] * along;
-                double push = (0.07 + rand.nextDouble() * 0.08) * vScale * columnPush;
-                double side = 0.012 * vScale;
-                xd = t[0] * side + a[0] * push;
-                yd = t[1] * side + a[1] * push;
-                zd = t[2] * side + a[2] * push;
-                scale = (float) (r * (0.36 + rand.nextDouble() * 0.26) * sizeF);
-            } else {
-                double dist = r * 0.10 * Math.sqrt(rand.nextDouble());
-                double along = r * 0.15 * rand.nextDouble();
-                x = cx + t[0] * dist + a[0] * along;
-                y = cy + t[1] * dist + a[1] * along;
-                z = cz + t[2] * dist + a[2] * along;
-                double out = (0.035 + rand.nextDouble() * 0.040) * vScale * capSpread;
-                double push = (0.13 + rand.nextDouble() * 0.07) * vScale * columnPush;
-                xd = t[0] * out + a[0] * push;
-                yd = t[1] * out + a[1] * push;
-                zd = t[2] * out + a[2] * push;
-                scale = (float) (r * (0.40 + rand.nextDouble() * 0.28) * sizeF);
+        // Phase 1 (tick 0): violent inner burst lit from within by the fireball
+        for (int i = 0; i < burstEnd; i++) {
+            double[] dir = unitDir(rand);
+            if (!air) {
+                dir = reflectInto(dir, a);
             }
-            int life = (int) Math.round((42 + rand.nextInt(32)) * look.smokeLife());
+            double dist = r * 0.18 * rand.nextDouble();
+            double speed = (0.07 + rand.nextDouble() * 0.10) * vScale;
+            double along = air ? 0.0 : 0.1 * r;
+            double x = cx + dir[0] * dist + a[0] * along;
+            double y = cy + dir[1] * dist + a[1] * along;
+            double z = cz + dir[2] * dist + a[2] * along;
+            double push = air ? 0.0 : 0.03 * vScale;
+            double xd = dir[0] * speed + a[0] * push;
+            double yd = dir[1] * speed * (air ? 1.0 : 0.8) + a[1] * push + (air ? 0.02 * vScale : 0.0);
+            double zd = dir[2] * speed + a[2] * push;
+            float scale = (float) (r * (0.42 + rand.nextDouble() * 0.28) * sizeF);
+            int life = (int) Math.round((44 + rand.nextInt(32)) * look.smokeLife());
             Particle p = create(engine, ModParticles.SMOKE_PUFF.get(), x, y, z, xd, yd, zd, scale, life);
             if (p instanceof PuffParticle puff) {
+                puff.setBlastSmoke(0.88F * glowScale);
                 puff.setBuoyancyScale(buoyancy);
                 if (look.tint() != null) {
                     float[] tint = look.tint();
@@ -463,6 +475,67 @@ public final class ExplosionVfx {
                 }
             }
             spawned += p == null ? 0 : 1;
+        }
+
+        // Phase 2 (tick 2): rising smoke stem and toroidal rolling mushroom cap
+        if (burstEnd < total) {
+            long stemSeed = rand.nextLong();
+            FxState.schedule(2, () -> {
+                Minecraft mc = Minecraft.getInstance();
+                if (mc.level == null) {
+                    return;
+                }
+                RandomSource r2 = RandomSource.create(stemSeed);
+                ParticleEngine eng = mc.particleEngine;
+                int delayed = 0;
+                for (int i = burstEnd; i < total; i++) {
+                    double[] t = tangentDir(r2, frame);
+                    double x, y, z, xd, yd, zd;
+                    float scale;
+                    boolean isCap = i >= columnEnd;
+                    if (!isCap) {
+                        double dist = r * 0.12 * Math.sqrt(r2.nextDouble());
+                        double along = r * 0.12 * r2.nextDouble();
+                        x = cx + t[0] * dist + a[0] * along;
+                        y = cy + t[1] * dist + a[1] * along;
+                        z = cz + t[2] * dist + a[2] * along;
+                        double push = (0.075 + r2.nextDouble() * 0.08) * vScale * columnPush;
+                        double side = 0.012 * vScale;
+                        xd = t[0] * side + a[0] * push;
+                        yd = t[1] * side + a[1] * push;
+                        zd = t[2] * side + a[2] * push;
+                        scale = (float) (r * (0.38 + r2.nextDouble() * 0.26) * sizeF);
+                    } else {
+                        double dist = r * 0.10 * Math.sqrt(r2.nextDouble());
+                        double along = r * 0.18 * r2.nextDouble();
+                        x = cx + t[0] * dist + a[0] * along;
+                        y = cy + t[1] * dist + a[1] * along;
+                        z = cz + t[2] * dist + a[2] * along;
+                        double out = (0.032 + r2.nextDouble() * 0.038) * vScale * capSpread;
+                        double push = (0.14 + r2.nextDouble() * 0.075) * vScale * columnPush;
+                        xd = t[0] * out + a[0] * push;
+                        yd = t[1] * out + a[1] * push;
+                        zd = t[2] * out + a[2] * push;
+                        scale = (float) (r * (0.44 + r2.nextDouble() * 0.30) * sizeF);
+                    }
+                    int life = (int) Math.round((48 + r2.nextInt(36)) * look.smokeLife());
+                    Particle p = create(eng, ModParticles.SMOKE_PUFF.get(), x, y, z, xd, yd, zd, scale, life);
+                    if (p instanceof PuffParticle puff) {
+                        puff.setBlastSmoke((isCap ? 0.18F : 0.38F) * glowScale);
+                        puff.setBuoyancyScale(buoyancy);
+                        if (isCap && !air) {
+                            float curlStr = (float) (0.0042 * vScale * (kind == Surface.CEILING ? 0.45 : 1.0));
+                            puff.setCapCurl(t[0], t[1], t[2], a[0], a[1], a[2], curlStr);
+                        }
+                        if (look.tint() != null) {
+                            float[] tint = look.tint();
+                            puff.setTint(tint[0], tint[1], tint[2]);
+                        }
+                    }
+                    delayed += p == null ? 0 : 1;
+                }
+                FxState.addSpawned(delayed);
+            });
         }
         return spawned;
     }
@@ -759,6 +832,27 @@ public final class ExplosionVfx {
                     dir[0] * speed, dir[1] * speed, dir[2] * speed,
                     0.8F + rand.nextFloat() * 0.9F,
                     0);
+        }
+        return spawned;
+    }
+
+    /** Delayed glowing embers drifting upward inside the cooling smoke plume of larger blasts. */
+    private static int spawnRisingEmbers(
+            ParticleEngine engine, int n, RandomSource rand, double cx, double cy, double cz, float r, double[] axis) {
+        int spawned = 0;
+        for (int i = 0; i < n; i++) {
+            double jx = (rand.nextDouble() - 0.5) * 0.6 * r;
+            double jy = rand.nextDouble() * 0.45 * r;
+            double jz = (rand.nextDouble() - 0.5) * 0.6 * r;
+            double xd = (rand.nextDouble() - 0.5) * 0.14 + axis[0] * 0.12;
+            double yd = 0.24 + rand.nextDouble() * 0.28 + Math.max(0.0, axis[1]) * 0.15;
+            double zd = (rand.nextDouble() - 0.5) * 0.14 + axis[2] * 0.12;
+            spawned += spawn(
+                    engine, ModParticles.SPARK.get(),
+                    cx + jx, cy + jy, cz + jz,
+                    xd, yd, zd,
+                    0.55F + rand.nextFloat() * 0.55F,
+                    18 + rand.nextInt(14));
         }
         return spawned;
     }

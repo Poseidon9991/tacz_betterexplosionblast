@@ -1,6 +1,8 @@
 {
   "subtitles.tacz_betterexplosion.explosion": "Explosion",
   "subtitles.tacz_betterexplosion.explosion_distant": "Distant explosion",
+  "subtitles.tacz_betterexplosion.explosion_underwater": "Underwater explosion",
+  "subtitles.tacz_betterexplosion.debris_fall": "Debris rains down",
   "subtitles.tacz_betterexplosion.rocket_fly": "Rocket whooshes",
   "subtitles.tacz_betterexplosion.shrapnel_whiz": "Shrapnel whizzes by",
   "subtitles.tacz_betterexplosion.ear_ring": "Ears ring"

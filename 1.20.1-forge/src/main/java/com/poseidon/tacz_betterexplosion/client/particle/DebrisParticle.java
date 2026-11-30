@@ -37,8 +37,9 @@ public final class DebrisParticle extends TerrainParticle {
 
     private final double groundY;
     private final float sizeFactor;
-    private final float spin;
+    private float spin;
     private final int light;
+    private boolean bounced;
     private boolean counted;
 
     DebrisParticle(
@@ -89,7 +90,16 @@ public final class DebrisParticle extends TerrainParticle {
         this.zd *= DRAG;
         this.roll += this.spin;
         if (this.y <= this.groundY) {
-            remove();
+            if (!this.bounced && this.yd < -0.10) {
+                this.bounced = true;
+                this.y = this.groundY + 0.02;
+                this.yd = -this.yd * 0.34;
+                this.xd *= 0.55;
+                this.zd *= 0.55;
+                this.spin *= 0.5F;
+            } else {
+                remove();
+            }
         }
     }
 

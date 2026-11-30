@@ -77,4 +77,17 @@ class ExplosionSoundsTest {
         assertEquals(6, ExplosionSounds.travelDelayTicks(100.0));
         assertEquals(100, ExplosionSounds.travelDelayTicks(5000.0));
     }
+
+    @Test
+    void debrisFallRequiresSurfaceAndScalesWithDistanceAndType() {
+        assertEquals(0.0F, ExplosionSounds.debrisFallGain(10.0, 4.0F, 0, ExplosionType.HEAVY), 1.0e-5F);
+        assertEquals(0.0F, ExplosionSounds.debrisFallGain(10.0, 1.5F, 2, ExplosionType.STANDARD), 1.0e-5F);
+
+        float nearHeavy = ExplosionSounds.debrisFallGain(8.0, 5.0F, 2, ExplosionType.HEAVY);
+        float farHeavy = ExplosionSounds.debrisFallGain(24.0, 5.0F, 2, ExplosionType.HEAVY);
+        float beyond = ExplosionSounds.debrisFallGain(50.0, 5.0F, 2, ExplosionType.HEAVY);
+
+        assertTrue(nearHeavy > farHeavy && farHeavy > 0.05F, "expected falling debris falloff");
+        assertEquals(0.0F, beyond, 1.0e-5F);
+    }
 }

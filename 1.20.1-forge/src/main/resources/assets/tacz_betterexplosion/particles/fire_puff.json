@@ -1,6 +1,8 @@
 {
   "textures": [
-    "tacz_betterexplosion:fire_puff",
-    "tacz_betterexplosion:fire_puff_b"
+    "tacz_betterexplosion:fire_puff_0",
+    "tacz_betterexplosion:fire_puff_1",
+    "tacz_betterexplosion:fire_puff_2",
+    "tacz_betterexplosion:fire_puff_3"
   ]
 }

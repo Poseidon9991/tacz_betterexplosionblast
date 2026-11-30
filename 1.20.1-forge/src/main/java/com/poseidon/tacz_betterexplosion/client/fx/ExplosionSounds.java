@@ -72,10 +72,20 @@ public final class ExplosionSounds {
         int delay = travelDelayTicks(distance);
         boolean relative = distance < CENTERED_DISTANCE;
 
-        if (distance < CLOSE_BAND * pRange) {
+        if (underwater) {
+            if (distance < MID_BAND * pRange) {
+                float pitch = clampPitch((1.02F - 0.03F * ordinal + jitter) * (float) type.look.pitch());
+                scheduleAt(fx.x(), fx.y(), fx.z(), ModSounds.EXPLOSION_UNDERWATER.get(),
+                        baseGain, pitch, delay, relative, rand.nextLong());
+            } else {
+                float pitch = clampPitch((0.90F - 0.02F * ordinal + jitter) * pitchScale);
+                scheduleAt(fx.x(), fx.y(), fx.z(), ModSounds.EXPLOSION_FAR.get(),
+                        baseGain, pitch, delay, relative, rand.nextLong());
+            }
+        } else if (distance < CLOSE_BAND * pRange) {
             float pitch = clampPitch((1.08F - 0.04F * ordinal + jitter) * pitchScale);
             scheduleAt(fx.x(), fx.y(), fx.z(), ModSounds.EXPLOSION_CLOSE.get(), baseGain, pitch, delay, relative, rand.nextLong());
-            if (!underwater && ordinal >= 2) {
+            if (ordinal >= 2) {
                 float tailPitch = clampPitch((0.92F - 0.02F * ordinal + jitter) * pitchScale);
                 scheduleAt(fx.x(), fx.y(), fx.z(), ModSounds.EXPLOSION_FAR.get(), baseGain * 0.42F, tailPitch, delay + 3, relative, rand.nextLong());
             }
@@ -102,6 +112,14 @@ public final class ExplosionSounds {
                     scheduleAt(fx.x(), fx.y(), fx.z(), ModSounds.EXPLOSION_FAR.get(),
                             baseGain * 0.34F * enclosure, latePitch, delay + 9, relative, rand.nextLong());
                 }
+            }
+
+            float debrisGain = debrisFallGain(distance, fx.radius(), fx.surface(), type) * (float) configVol;
+            if (debrisGain >= 0.04F) {
+                float debrisPitch = clampPitch(0.90F + rand.nextFloat() * 0.22F);
+                int debrisDelay = delay + 11 + rand.nextInt(7);
+                scheduleAt(fx.x(), fx.y(), fx.z(), ModSounds.DEBRIS_FALL.get(),
+                        debrisGain, debrisPitch, debrisDelay, false, rand.nextLong());
             }
 
             float whizGain = shrapnelWhizGain(distance, fx.radius(), type) * (float) configVol;
@@ -163,6 +181,18 @@ public final class ExplosionSounds {
         }
         double t = (distance - 2.5) / (reach - 2.5);
         return (float) (0.75 * Math.pow(1.0 - t, 1.15));
+    }
+
+    static float debrisFallGain(double distance, float radius, int surface, ExplosionType type) {
+        if (surface == 0 || radius < 2.0F) {
+            return 0.0F;
+        }
+        double reach = Math.min(40.0, Math.max(12.0, radius * (3.2 + 1.4 * type.look.debris())));
+        if (distance > reach) {
+            return 0.0F;
+        }
+        double t = Math.max(0.0, distance) / reach;
+        return (float) (0.58 * Math.pow(1.0 - t, 1.25));
     }
 
     static float clampPitch(float pitch) {
