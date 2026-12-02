@@ -16,3 +16,6 @@ desktop.ini
 
 # Agent tooling docs
 docs/superpowers/
+
+# Agent skills/tooling
+.agents/
