@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="1.20.1-forge/src/main/resources/icon.png" alt="TaCZ Better Explosion Logo" width="200" />
+</p>
+
 # TaCZ Better Explosion
 
 Forge 1.20.1 addon for Timeless and Classics Zero (TaCZ). It replaces the explosions TaCZ guns and projectiles make with a cover-aware damage model and a layered client effect (particles, distance-banded sound, screen shake and flash), and reworks rocket flight.
