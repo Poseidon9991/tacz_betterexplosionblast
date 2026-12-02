@@ -2,7 +2,16 @@
 
 Forge 1.20.1 addon for Timeless and Classics Zero (TaCZ). It replaces the explosions TaCZ guns and projectiles make with a cover-aware damage model and a layered client effect (particles, distance-banded sound, screen shake and flash), and reworks rocket flight.
 
-Current version (v0.3.2): cover-aware explosion damage, the full client effect with performance throttles, an underwater effect variant, TaCZ Tweaks player-damage compatibility, and a visual polish round with real recorded blast sounds for close, mid and far distances (see Credits), a dust shock ring along the ground, bigger shrapnel and denser smoke.
+## Why this mod exists
+
+TaCZ is one of the best gun mods on 1.20.1, but the moment you fire an explosive round the illusion breaks. The problems I kept hitting:
+
+- Damage falls off a cliff. A grenade landing one block outside its radius does nothing at all, and a target with one toe behind a wall takes either full damage or none. Cover doesn't work the way cover works.
+- Every explosion looks and sounds the same. A 40mm grenade, an RPG warhead and a mortar shell all play the same vanilla puff and the same generic `entity.generic.explode` pop, at the same volume, no matter how far away it happened. Close blasts don't feel dangerous, distant ones don't carry across the map.
+- Rockets break the fantasy. The RPG flies at a flat constant speed, self-destructs after 1.5 seconds (~120 blocks, half of a flat field), despawns from the client past 80 blocks mid-flight, and can freeze in place when it crosses into an unloaded chunk. Watching your own rocket vanish in mid-air is the moment that started this mod.
+- Nothing reacts to the world. No shake, no flash, no difference between a blast in an open field, inside a bunker, or underwater. The game doesn't treat being near an explosion as an event.
+
+So this mod rewrites the explosion path and the rocket flight model end to end. Everything is layered on top of TaCZ rather than forked from it: block destruction, drops and fire still come from TaCZ's own logic, and with `enabled = false` the mod steps aside entirely.
 
 ## What it improves over base TaCZ
 
@@ -11,7 +20,7 @@ Explosions:
 - TaCZ damage stops at the explosion radius. This mod reaches out to `reachMultiplier` times the radius with distance falloff, and reduces damage through cover instead of treating line-of-sight as all or nothing.
 - TaCZ plays one vanilla explosion effect per blast. This mod builds a layered effect per explosion type (standard, grenade, rocket, heavy) and per hit surface (floor, wall, ceiling, air), plus an underwater variant.
 - TaCZ culls detonations beyond 64 blocks entirely. This mod keeps particles visible to 384 blocks by tier and shows a Far LOD flash and smoke pillar out to 512 blocks.
-- Vanilla explosion sounds are replaced by original procedurally synthesized blasts in close/mid/far bands, delayed by distance to simulate travel time, with indoor reverb tails in enclosed rooms or caves, dedicated underwater hydro-acoustic detonations, falling debris patter, near-miss shrapnel whiz sounds, and a short ear-muffle with ringing when a blast detonates close to you.
+- TaCZ plays the same generic explosion sound everywhere. This mod uses procedurally synthesized blasts in close/mid/far bands, delayed by distance to simulate travel time, with indoor reverb tails in enclosed rooms or caves, a dedicated underwater detonation, falling debris patter, near-miss shrapnel whiz, and a short ear-muffle with ringing when a blast goes off close to you.
 - Screen shake and a close-range white flash, both configurable.
 
 Rockets and RPGs, where base TaCZ has the most gaps:
@@ -29,7 +38,7 @@ TaCZ creates every explosive-round explosion through `ExplodeUtil.createExplosio
 3. The blocks are destroyed.
 4. A small packet tells players near the blast to play the effect.
 
-On the client the packet drives a layered effect built from the tier's particle budget: flash (core plus halo, about 6 ticks), fireball, long-lived billowing smoke stem, a dust shock ring racing outward along the ground plus a scattered low dust cloud tinted by the ground block, debris, sparks and fast shrapnel streaks. The sound is layered too: real blast recordings in close, mid and far bands picked by distance and delayed by distance to simulate travel time (see Credits for sources and licenses). Screen shake scales with tier and proximity, and a longer white flash fires when the blast is close.
+On the client the packet drives a layered effect built from the tier's particle budget: flash (core plus halo, about 6 ticks), fireball, long-lived billowing smoke stem, a dust shock ring racing outward along the ground plus a scattered low dust cloud tinted by the ground block, debris, sparks and fast shrapnel streaks. The sound is layered too: synthesized blasts in close, mid and far bands picked by distance and delayed by distance to simulate travel time. Screen shake scales with tier and proximity, and a longer white flash fires when the blast is close.
 
 ### Underwater variant
 
@@ -73,10 +82,10 @@ Override or add ammo with the server config list `ammoTypes`, e.g. `["mypack:big
 The hit surface (found by probing the six neighbours of the impact point before the blocks are destroyed, using the
 bullet's direction to break ties on edges) shapes the effect:
 
-- **Floor:** smoke mushrooms upward, flat ground dust ring, ground dust cloud and debris.
-- **Wall:** smoke jets out of the wall and rolls sideways, a vertical dust ring and scorch ring on the wall, dust splashing along the wall, debris spraying out; ground dust only when the blast is close to the floor, and then reduced.
-- **Ceiling:** smoke is pressed against the ceiling and spreads flat along it (no buoyancy), a ring on the ceiling, dust sinking and chunks raining down.
-- **Air** (entity hit or timed fuse): spherical burst, full-sphere shrapnel, ground dust only when the ground is close below.
+- Floor: smoke mushrooms upward, flat ground dust ring, ground dust cloud and debris.
+- Wall: smoke jets out of the wall and rolls sideways, a vertical dust ring and scorch ring on the wall, dust splashing along the wall, debris spraying out; ground dust only when the blast is close to the floor, and then reduced.
+- Ceiling: smoke is pressed against the ceiling and spreads flat along it (no buoyancy), a ring on the ceiling, dust sinking and chunks raining down.
+- Air (entity hit or timed fuse): spherical burst, full-sphere shrapnel, ground dust only when the ground is close below.
 
 ## Config
 Forge generates two files. The server file lives in each world's `serverconfig` folder, the client file in the `config` folder.
@@ -103,7 +112,7 @@ Forge generates two files. The server file lives in each world's `serverconfig` 
 | `shakeStrength` | 1.0 | 0.0–2.0 | Scales the shake strength |
 | `screenFlash` | true | — | White flash for explosions close by |
 | `soundVolume` | 1.0 | 0.0–2.0 | Volume multiplier for explosion and rocket flight sounds |
-| `earMuffle` | true | true/false | Brief deafening and ear ringing when a blast goes off close to you |
+| `earMuffle` | true | — | Brief deafening and ear ringing when a blast goes off close to you |
 | `earMuffleDuck` | 0.12 | 0.0–1.0 | How deep the ear muffle ducks other sounds (0 = silence) |
 
 `quality = "MEDIUM"` in `config/tacz_betterexplosion-client.toml` reloads on file save; no restart needed.
@@ -148,8 +157,8 @@ Explosions are classed by radius into tiers, each with a HIGH-quality particle b
 
 ## Compatibility
 
-- **TaCZ Tweaks:** its explosion player-damage modifier is applied to the damage players take from this mod's explosions, as Tweaks does for TaCZ's own. This is a reflective soft compat: nothing happens when Tweaks is absent, and if Tweaks' internals change, the compat logs one warning and turns itself off (damage stays unmodified).
-- **TACZ Attributes:** nothing needed, its modified values arrive already applied.
+- TaCZ Tweaks: its explosion player-damage modifier is applied to the damage players take from this mod's explosions, as Tweaks does for TaCZ's own. This is a reflective soft compat: nothing happens when Tweaks is absent, and if Tweaks' internals change, the compat logs one warning and turns itself off (damage stays unmodified).
+- TACZ Attributes: nothing needed, its modified values arrive already applied.
 
 ## Requirements
 
@@ -171,12 +180,41 @@ Output: `1.20.1-forge/build/libs/tacz_betterexplosion-<version>.jar`.
 Compile-time dependency jar (not committed, see `.gitignore`) goes in `1.20.1-forge/libs/`:
 `tacz-1.20.1-1.1.8-hotfix2.jar`.
 
+## FAQ
+
+**Do I need it on both server and client?**
+Yes. The server runs the damage model and sends the effect packet; the client plays the effect. A client without the mod sees broken or no effects, a server without it runs plain TaCZ explosions.
+
+**Does it affect vanilla TNT, creepers or beds?**
+No. The mod only hooks explosions created through TaCZ's own `ExplodeUtil.createExplosion`. Everything else in the game explodes exactly as before.
+
+**Does it work with TaCZ gunpacks and custom ammo?**
+Yes. Explosive rounds are classified from the ammo id (`40mm`, `rpg`, `mortar`, `pg7`, `missile`, `warhead` and similar keywords). If a pack uses an unusual name, add it to the server config list `ammoTypes`, e.g. `["mypack:big_shell=HEAVY"]`. `/betterexplosion listammo` shows how every loaded explosive ammo is detected.
+
+**Does it need SuperbWarfare?**
+No. The rocket flight dynamics are inspired by SuperbWarfare but reimplemented inside this mod; nothing else is required beyond TaCZ.
+
+**Does it change block destruction, drops or fire?**
+No. TaCZ's own block pass decides which blocks break, and its config still controls that behavior. This mod replaces the entity damage model and the visual/audio effect.
+
+**I don't hear any explosion sound.**
+Check that the Master and Players sliders in Minecraft's Music & Sound settings are not at zero, then try `/betterexplosion test medium` aimed at the ground. If you replaced the mod jar, restart the client or press F3+T to reload resources. The mod's own `soundVolume` option in `config/tacz_betterexplosion-client.toml` must also be above 0.
+
+**The ear ringing annoys me.**
+Set `earMuffle = false` in the client config, or raise `earMuffleDuck` toward 1.0 to make the ducking shallower.
+
+**Does it cost performance?**
+The client effect is budgeted per tier and throttled by a live-particle cap, a burst penalty, an optional fps-based cut and distance culling. If it still struggles, set `quality = "MEDIUM"` or `"LOW"`; the file reloads on save, no restart needed. Rocket chunk loading uses short-lived tickets and only refreshes when the rocket crosses a chunk boundary.
+
+**Can I use it on 1.19.x / 1.21 / Fabric / NeoForge?**
+Not as is. The build targets Forge 1.20.1 only, because it depends on TaCZ internals that differ across versions.
+
+**Is it compatible with TaCZ Tweaks or TACZ Attributes?**
+Yes. TaCZ Tweaks' player-damage modifier applies to this mod's explosions through a reflective soft compat that disables itself cleanly if Tweaks is absent. TACZ Attributes needs nothing: its modified values arrive already applied.
+
 ## Audio & Visual Assets
 
-All sound effects (`.ogg`, mono 44.1 kHz Ogg Vorbis) and particle flipbook textures (`.png`) in this repository are **100% original and procedurally generated** under the repository's MIT license — no third-party recordings or external asset dependencies:
-
-- Sound effects (`close_blast1..3`, `mid_blast1..2`, `far_rumble1..2`, `underwater_blast`, `debris_fall1..2`, `rocket_fly`, `shrapnel_whiz1..3`, `ear_ring`): synthesized via `.agents/skills/sfx-synth/scripts/synth_sfx.py`.
-- Particle textures & dissipation flipbooks (`smoke_a_0..7`, `smoke_b_0..7`, `dust_0..7`, `fire_puff_0..3`, `ring`, `flash`, `spark`, `shrapnel`): generated via `.agents/skills/vfx-textures/scripts/gen_particles.py`.
+All sound effects (`.ogg`, mono 44.1 kHz Ogg Vorbis) and particle flipbook textures (`.png`) in this repository are original, procedurally generated work under the repository's MIT license. There are no third-party recordings or external asset dependencies.
 
 ## License
 
