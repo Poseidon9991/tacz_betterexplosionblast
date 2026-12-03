@@ -1,6 +1,7 @@
 package com.poseidon.tacz_betterexplosion.client;
 
 import com.poseidon.tacz_betterexplosion.TaczBetterExplosion;
+import com.poseidon.tacz_betterexplosion.client.fx.BlastFlashLight;
 import com.poseidon.tacz_betterexplosion.client.fx.ExplosionSounds;
 import com.poseidon.tacz_betterexplosion.client.fx.ExplosionVfx;
 import com.poseidon.tacz_betterexplosion.client.fx.FxState;
@@ -114,6 +115,8 @@ public final class ClientFxHandler {
                         fx, level, split, groundY, groundState, surfaceState, underwater, ClientConfig.quality());
                 FxState.addSpawned(spawned);
             }
+
+            BlastFlashLight.spawn(level, x, y, z, tier, fx.surface(), dist, underwater);
 
             ExplosionSounds.play(fx, level, dist, underwater);
 

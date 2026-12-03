@@ -34,6 +34,9 @@ class ExplosionDefaultsTest {
         assertTrue(ExplosionDefaults.ROCKET_SMOKE_TRAIL);
         assertTrue(ExplosionDefaults.ROCKET_FLIGHT_SOUND);
         assertEquals(1.0, ExplosionDefaults.SOUND_VOLUME);
+        assertTrue(ExplosionDefaults.DYNAMIC_LIGHT);
+        assertTrue(ExplosionDefaults.SOUND_OCCLUSION);
+        assertTrue(ExplosionDefaults.LINGERING_AFTERMATH);
 
         assertEquals(1.0, Quality.HIGH.density);
     }
@@ -71,5 +74,8 @@ class ExplosionDefaultsTest {
         assertEquals(ExplosionDefaults.ROCKET_SMOKE_TRAIL, ClientConfig.rocketSmokeTrail());
         assertEquals(ExplosionDefaults.ROCKET_FLIGHT_SOUND, ClientConfig.rocketFlightSound());
         assertEquals(ExplosionDefaults.SOUND_VOLUME, ClientConfig.soundVolume());
+        assertEquals(ExplosionDefaults.DYNAMIC_LIGHT, ClientConfig.dynamicLight());
+        assertEquals(ExplosionDefaults.SOUND_OCCLUSION, ClientConfig.soundOcclusion());
+        assertEquals(ExplosionDefaults.LINGERING_AFTERMATH, ClientConfig.lingeringAftermath());
     }
 }

@@ -22,6 +22,7 @@ import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -132,14 +133,27 @@ public final class ExplosionVfx {
                 && (floor || cy - groundY <= (wall ? 0.6 : 0.9) * r);
         double groundMul = wall ? 0.5 : 1.0;
 
+        BlockState impactState = !surfaceState.isAir()
+                ? surfaceState
+                : (groundFx ? groundState : Blocks.AIR.defaultBlockState());
+        ImpactMaterial material = underwater ? ImpactMaterial.DEFAULT : ImpactMaterial.of(impactState);
+
         // Quality-blocked layers drop to zero so their spawn loops are skipped; the budget is not
-        // redistributed. The type multiplies each remaining layer.
+        // redistributed. The type and hit material multiply each remaining layer.
         EnumMap<FxBudget.Layer, Integer> counts = new EnumMap<>(split);
         for (FxBudget.Layer layer : FxBudget.Layer.values()) {
             if (!quality.allows(layer)) {
                 counts.put(layer, 0);
             } else {
-                counts.put(layer, (int) Math.round(counts.get(layer) * look.layer(layer)));
+                double matMul = switch (layer) {
+                    case DUST -> material.dustScale();
+                    case DEBRIS -> material.debrisScale();
+                    case SPARKS -> material.sparkScale();
+                    default -> 1.0;
+                };
+                int base = counts.get(layer);
+                int scaled = (int) Math.round(base * look.layer(layer) * matMul);
+                counts.put(layer, base > 0 ? Math.max(1, scaled) : 0);
             }
         }
 
@@ -234,11 +248,20 @@ public final class ExplosionVfx {
             double[] burstAxis = kind == Surface.AIR ? (groundFx ? UP_AXIS : null) : a;
             double[] sparkAxis = burstAxis == null ? UP_AXIS : burstAxis;
             spawned += spawnSparks(engine, counts.get(FxBudget.Layer.SPARKS), rand, ox, oy, oz, sparkAxis);
+            if (material == ImpactMaterial.METAL && quality.allows(FxBudget.Layer.SPARKS)) {
+                int metalSparks = Math.min(18, 4 + tier.ordinal() * 3);
+                spawned += spawnMetalSparks(engine, metalSparks, rand, ox, oy, oz, sparkAxis);
+            }
+            if (material.snowMist() && quality.allows(FxBudget.Layer.DUST)) {
+                int mistCount = Math.min(20, 6 + tier.ordinal() * 3);
+                spawned += spawnSnowMist(engine, mistCount, rand, ox, oy, oz, r, sparkAxis);
+            }
             spawned += spawnShrapnel(engine, counts.get(FxBudget.Layer.SHRAPNEL), rand, ox, oy, oz, r, burstAxis);
-            if (tier.ordinal() >= ExplosionTier.MEDIUM.ordinal()
+            boolean woodSmall = material == ImpactMaterial.WOOD && tier.ordinal() >= ExplosionTier.SMALL.ordinal();
+            if ((tier.ordinal() >= ExplosionTier.MEDIUM.ordinal() || woodSmall)
                     && quality.allows(FxBudget.Layer.SPARKS)
                     && counts.get(FxBudget.Layer.SPARKS) > 0) {
-                int emberCount = Math.min(10, 3 + tier.ordinal() * 2);
+                int emberCount = Math.min(14, 3 + tier.ordinal() * 2 + material.emberBonus());
                 long emberSeed = rand.nextLong();
                 FxState.schedule(5, () -> {
                     Minecraft mc = Minecraft.getInstance();
@@ -249,6 +272,16 @@ public final class ExplosionVfx {
                             ox, oy, oz, r, sparkAxis);
                     FxState.addSpawned(n);
                 });
+            }
+        }
+
+        if (ClientConfig.lingeringAftermath()) {
+            int waves = aftermathWaves(tier, fx.type(), material, quality, underwater);
+            if (waves > 0) {
+                double ax = cx;
+                double ay = groundFx ? groundY + 0.08 : oy;
+                double az = cz;
+                scheduleAftermath(waves, rand, ax, ay, az, r, material, quality, underwater);
             }
         }
 
@@ -689,6 +722,12 @@ public final class ExplosionVfx {
         if (groundState.isAir()) {
             return defaultDustTint(underwater);
         }
+        if (!underwater) {
+            float[] override = ImpactMaterial.of(groundState).dustTintOverride();
+            if (override != null) {
+                return override;
+            }
+        }
         MapColor mapColor = groundState.getMapColor(level, groundPos);
         if (mapColor == MapColor.NONE) {
             return defaultDustTint(underwater);
@@ -853,6 +892,162 @@ public final class ExplosionVfx {
                     xd, yd, zd,
                     0.55F + rand.nextFloat() * 0.55F,
                     18 + rand.nextInt(14));
+        }
+        return spawned;
+    }
+
+    /** Fast ricochet spark burst when hitting metal surfaces. */
+    private static int spawnMetalSparks(
+            ParticleEngine engine, int n, RandomSource rand, double cx, double cy, double cz, double[] axis) {
+        int spawned = 0;
+        for (int i = 0; i < n; i++) {
+            double[] dir = reflectInto(unitDir(rand), axis);
+            double speed = 0.65 + rand.nextDouble() * 0.85;
+            spawned += spawn(
+                    engine, ModParticles.SPARK.get(),
+                    cx, cy, cz,
+                    dir[0] * speed, dir[1] * speed, dir[2] * speed,
+                    0.7F + rand.nextFloat() * 0.8F,
+                    12 + rand.nextInt(12));
+        }
+        return spawned;
+    }
+
+    /** Cold white powder snowflakes and mist thrown up when hitting snow or ice. */
+    private static int spawnSnowMist(
+            ParticleEngine engine, int n, RandomSource rand, double cx, double cy, double cz, float r, double[] axis) {
+        int spawned = 0;
+        for (int i = 0; i < n; i++) {
+            double[] dir = reflectInto(unitDir(rand), axis);
+            double speed = (0.14 + rand.nextDouble() * 0.28) * (0.7 + 0.08 * r);
+            ParticleOptions opt = (i % 3 == 0) ? ParticleTypes.CLOUD : ParticleTypes.SNOWFLAKE;
+            Particle p = engine.createParticle(
+                    opt,
+                    cx + (rand.nextDouble() - 0.5) * 0.45 * r,
+                    cy + rand.nextDouble() * 0.25 * r,
+                    cz + (rand.nextDouble() - 0.5) * 0.45 * r,
+                    dir[0] * speed, dir[1] * speed + 0.05, dir[2] * speed);
+            spawned += p == null ? 0 : 1;
+        }
+        return spawned;
+    }
+
+    /** Number of delayed crater-aftermath waves (0..4) for a blast's tier, type, material, quality, and medium. */
+    static int aftermathWaves(
+            ExplosionTier tier, ExplosionType type, ImpactMaterial material, Quality quality, boolean underwater) {
+        if (quality == Quality.LOW) {
+            return 0;
+        }
+        if (underwater) {
+            int waves = switch (tier) {
+                case MINI -> 0;
+                case SMALL -> 1;
+                case MEDIUM, LARGE, HUGE -> 2;
+            };
+            return quality == Quality.MEDIUM ? Math.min(1, waves) : waves;
+        }
+        if (material == ImpactMaterial.SNOW_ICE) {
+            return 0;
+        }
+        int base = switch (tier) {
+            case MINI, SMALL -> 0;
+            case MEDIUM -> 2;
+            case LARGE -> 3;
+            case HUGE -> 4;
+        };
+        if (tier != ExplosionTier.MINI && (type == ExplosionType.ROCKET || type == ExplosionType.HEAVY)) {
+            base++;
+        }
+        int total = Math.max(0, base + material.aftermathWaveDelta());
+        int cap = quality == Quality.MEDIUM ? 2 : 4;
+        return Math.min(cap, total);
+    }
+
+    /** Schedules low-cost smoldering heat-smoke & ember wisps (or underwater bubble streams) over 1–4 seconds. */
+    private static void scheduleAftermath(
+            int waves,
+            RandomSource rand,
+            double ax,
+            double ay,
+            double az,
+            float r,
+            ImpactMaterial material,
+            Quality quality,
+            boolean underwater) {
+        for (int w = 0; w < waves; w++) {
+            final int wave = w;
+            final long waveSeed = rand.nextLong();
+            int delay = underwater ? (14 + w * 14) : (18 + w * 18);
+            FxState.schedule(delay, () -> {
+                Minecraft mc = Minecraft.getInstance();
+                if (mc.level == null) {
+                    return;
+                }
+                if (FxState.liveParticles() >= (int) (ClientConfig.maxLiveParticles() * 0.85)) {
+                    return;
+                }
+                RandomSource r2 = RandomSource.create(waveSeed);
+                ParticleEngine eng = mc.particleEngine;
+                int n = underwater
+                        ? spawnBubbles(eng, 6 + r2.nextInt(5), r2, ax, ay, az, r * 0.65F)
+                        : spawnSmolderWave(eng, r2, ax, ay, az, r, wave, waves, material, quality);
+                FxState.addSpawned(n);
+            });
+        }
+    }
+
+    private static int spawnSmolderWave(
+            ParticleEngine engine,
+            RandomSource rand,
+            double ax,
+            double ay,
+            double az,
+            float r,
+            int wave,
+            int totalWaves,
+            ImpactMaterial material,
+            Quality quality) {
+        int spawned = 0;
+        float progress = totalWaves <= 1 ? 1.0F : (float) wave / (totalWaves - 1);
+        if (ClientConfig.blastSmokeMultiplier() > 0.0) {
+            int wisps = 2 + (wave == 0 ? 2 : 1);
+            float glow = wave == 0 ? 0.24F : (wave == 1 ? 0.08F : 0.0F);
+            for (int i = 0; i < wisps; i++) {
+                double angle = rand.nextDouble() * Mth.TWO_PI;
+                double dist = Math.sqrt(rand.nextDouble()) * 0.55 * r;
+                double px = ax + Math.cos(angle) * dist;
+                double pz = az + Math.sin(angle) * dist;
+                double py = ay + rand.nextDouble() * 0.25;
+                double xd = (rand.nextDouble() - 0.5) * 0.014;
+                double yd = 0.022 + rand.nextDouble() * 0.024;
+                double zd = (rand.nextDouble() - 0.5) * 0.014;
+                float scale = r * (0.18F + rand.nextFloat() * 0.14F) * (1.0F - 0.25F * progress);
+                Particle p = create(engine, ModParticles.SMOKE_PUFF.get(), px, py, pz, xd, yd, zd, scale,
+                        42 + rand.nextInt(26));
+                if (p instanceof PuffParticle puff) {
+                    puff.setBlastSmoke(glow);
+                    puff.setBuoyancyScale(0.55F);
+                }
+                spawned += p == null ? 0 : 1;
+            }
+        }
+        if (quality.allows(FxBudget.Layer.SPARKS)) {
+            int embers = (material == ImpactMaterial.WOOD ? 4 : 2) + (wave == 0 ? 1 : 0);
+            for (int i = 0; i < embers; i++) {
+                double angle = rand.nextDouble() * Mth.TWO_PI;
+                double dist = Math.sqrt(rand.nextDouble()) * 0.55 * r;
+                double px = ax + Math.cos(angle) * dist;
+                double pz = az + Math.sin(angle) * dist;
+                double py = ay + rand.nextDouble() * 0.20;
+                double xd = (rand.nextDouble() - 0.5) * 0.05;
+                double yd = 0.10 + rand.nextDouble() * 0.12;
+                double zd = (rand.nextDouble() - 0.5) * 0.05;
+                spawned += spawn(
+                        engine, ModParticles.SPARK.get(),
+                        px, py, pz, xd, yd, zd,
+                        0.38F + rand.nextFloat() * 0.30F,
+                        20 + rand.nextInt(16));
+            }
         }
         return spawned;
     }

@@ -17,11 +17,12 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Distance-banded 3D explosion audio with indoor reverb tail and near-miss shrapnel whiz.
+ * Distance-banded 3D explosion audio with wall occlusion muffling, indoor reverb tail, and near-miss shrapnel whiz.
  * Uses {@link SoundInstance.Attenuation#NONE} with world-space coordinates (matching TaCZ's {@code GunSoundInstance})
  * so OpenAL preserves full 3D stereo panning while distance falloff is driven by {@link #computeGain} all the way
  * out to {@link #audibleRange} instead of OpenAL's 16-block linear cutoff.
@@ -31,6 +32,9 @@ public final class ExplosionSounds {
     static final double CLOSE_BAND = 0.35;
     static final double BLEND_BAND = 0.52;
     static final double MID_BAND = 0.75;
+    static final float EAR_MUFFLE_OCCLUSION_CUTOFF = 0.60F;
+    private static final double OCCLUSION_MAX_DIST = 64.0;
+    private static final double OCCLUSION_STEP = 0.5;
     private static final double TICKS_PER_BLOCK = 1.0 / 17.0;
     private static final int MAX_DELAY = 100;
     private static final double CENTERED_DISTANCE = 1.5;
@@ -62,8 +66,16 @@ public final class ExplosionSounds {
         RandomSource rand = RandomSource.create(fx.seed());
         int ordinal = tier.ordinal();
         float jitter = (rand.nextFloat() - 0.5F) * 0.08F;
-        float pitchScale = (float) type.look.pitch() * (underwater ? UNDERWATER_PITCH : 1.0F);
-        float baseGain = computeGain(distance, tier, type) * (float) configVol * (underwater ? UNDERWATER_VOLUME : 1.0F);
+        float occlusion = (ClientConfig.soundOcclusion() && distance > CENTERED_DISTANCE)
+                ? measureOcclusion(level, fx.x(), fx.y(), fx.z())
+                : 0.0F;
+        float pitchScale = (float) type.look.pitch()
+                * (underwater ? UNDERWATER_PITCH : 1.0F)
+                * occlusionPitchScale(occlusion);
+        float baseGain = computeGain(distance, tier, type)
+                * (float) configVol
+                * (underwater ? UNDERWATER_VOLUME : 1.0F)
+                * occlusionGainScale(occlusion);
         if (baseGain <= 0.005F) {
             return;
         }
@@ -74,7 +86,7 @@ public final class ExplosionSounds {
 
         if (underwater) {
             if (distance < MID_BAND * pRange) {
-                float pitch = clampPitch((1.02F - 0.03F * ordinal + jitter) * (float) type.look.pitch());
+                float pitch = clampPitch((1.02F - 0.03F * ordinal + jitter) * (float) type.look.pitch() * occlusionPitchScale(occlusion));
                 scheduleAt(fx.x(), fx.y(), fx.z(), ModSounds.EXPLOSION_UNDERWATER.get(),
                         baseGain, pitch, delay, relative, rand.nextLong());
             } else {
@@ -84,7 +96,13 @@ public final class ExplosionSounds {
             }
         } else if (distance < CLOSE_BAND * pRange) {
             float pitch = clampPitch((1.08F - 0.04F * ordinal + jitter) * pitchScale);
-            scheduleAt(fx.x(), fx.y(), fx.z(), ModSounds.EXPLOSION_CLOSE.get(), baseGain, pitch, delay, relative, rand.nextLong());
+            float crackWeight = occlusion >= 0.35F ? (1.0F - 0.65F * occlusion) : 1.0F;
+            scheduleAt(fx.x(), fx.y(), fx.z(), ModSounds.EXPLOSION_CLOSE.get(), baseGain * crackWeight, pitch, delay, relative, rand.nextLong());
+            if (occlusion >= 0.35F) {
+                float thumpPitch = clampPitch((0.86F - 0.02F * ordinal + jitter) * pitchScale);
+                scheduleAt(fx.x(), fx.y(), fx.z(), ModSounds.EXPLOSION_FAR.get(),
+                        baseGain * 0.68F * occlusion, thumpPitch, delay, relative, rand.nextLong());
+            }
             if (ordinal >= 2) {
                 float tailPitch = clampPitch((0.92F - 0.02F * ordinal + jitter) * pitchScale);
                 scheduleAt(fx.x(), fx.y(), fx.z(), ModSounds.EXPLOSION_FAR.get(), baseGain * 0.42F, tailPitch, delay + 3, relative, rand.nextLong());
@@ -93,8 +111,11 @@ public final class ExplosionSounds {
             float pitch = clampPitch((0.98F - 0.03F * ordinal + jitter) * pitchScale);
             scheduleAt(fx.x(), fx.y(), fx.z(), ModSounds.EXPLOSION_MID.get(), baseGain, pitch, delay, relative, rand.nextLong());
             if (distance < BLEND_BAND * pRange) {
-                float crackPitch = clampPitch((1.02F - 0.04F * ordinal + jitter) * pitchScale);
-                scheduleAt(fx.x(), fx.y(), fx.z(), ModSounds.EXPLOSION_CLOSE.get(), baseGain * 0.40F, crackPitch, delay, relative, rand.nextLong());
+                float crackScale = 1.0F - 0.75F * occlusion;
+                if (crackScale > 0.10F) {
+                    float crackPitch = clampPitch((1.02F - 0.04F * ordinal + jitter) * pitchScale);
+                    scheduleAt(fx.x(), fx.y(), fx.z(), ModSounds.EXPLOSION_CLOSE.get(), baseGain * 0.40F * crackScale, crackPitch, delay, relative, rand.nextLong());
+                }
             }
         } else {
             float pitch = clampPitch((0.94F - 0.02F * ordinal + jitter) * pitchScale);
@@ -114,7 +135,9 @@ public final class ExplosionSounds {
                 }
             }
 
-            float debrisGain = debrisFallGain(distance, fx.radius(), fx.surface(), type) * (float) configVol;
+            float debrisGain = debrisFallGain(distance, fx.radius(), fx.surface(), type)
+                    * (float) configVol
+                    * (1.0F - 0.75F * occlusion);
             if (debrisGain >= 0.04F) {
                 float debrisPitch = clampPitch(0.90F + rand.nextFloat() * 0.22F);
                 int debrisDelay = delay + 11 + rand.nextInt(7);
@@ -128,7 +151,9 @@ public final class ExplosionSounds {
             }
         }
 
-        if (ClientConfig.earMuffle() && distance <= fx.radius() * 1.5 + 2.0) {
+        if (ClientConfig.earMuffle()
+                && occlusion < EAR_MUFFLE_OCCLUSION_CUTOFF
+                && distance <= fx.radius() * 1.5 + 2.0) {
             int muffleTicks = 35 + ordinal * 15;
             EarMuffle.start(muffleTicks, (float) ClientConfig.earMuffleDuck());
             float ringPitch = clampPitch(0.95F + rand.nextFloat() * 0.1F);
@@ -204,6 +229,72 @@ public final class ExplosionSounds {
             return 0;
         }
         return Math.min(MAX_DELAY, Math.round((float) (distance * TICKS_PER_BLOCK)));
+    }
+
+    /** Maps accumulated solid-block thickness along the blast-to-listener ray into [0, 1] occlusion. */
+    static float occlusionFactor(double solidBlocks) {
+        if (solidBlocks <= 0.0) {
+            return 0.0F;
+        }
+        return (float) Math.min(1.0, 1.0 - Math.exp(-0.42 * solidBlocks));
+    }
+
+    /** Volume multiplier for an occlusion value in [0, 1] (never fully silent: thick walls still transmit bass). */
+    static float occlusionGainScale(float occlusion) {
+        float c = Math.max(0.0F, Math.min(1.0F, occlusion));
+        return 1.0F - 0.58F * c;
+    }
+
+    /** Pitch multiplier for an occlusion value in [0, 1] (darker, lower-frequency thud behind solid walls). */
+    static float occlusionPitchScale(float occlusion) {
+        float c = Math.max(0.0F, Math.min(1.0F, occlusion));
+        return 1.0F - 0.22F * c;
+    }
+
+    private static float measureOcclusion(ClientLevel level, double x, double y, double z) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.gameRenderer == null) {
+            return 0.0F;
+        }
+        Vec3 camPos = mc.gameRenderer.getMainCamera().getPosition();
+        Vec3 origin = new Vec3(x, y + 0.35, z);
+        Vec3 delta = camPos.subtract(origin);
+        double len = delta.length();
+        if (len <= 1.2) {
+            return 0.0F;
+        }
+        double invLen = 1.0 / len;
+        double dx = delta.x * invLen;
+        double dy = delta.y * invLen;
+        double dz = delta.z * invLen;
+        double maxDist = Math.min(len - 0.35, OCCLUSION_MAX_DIST);
+
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        long lastPacked = Long.MIN_VALUE;
+        double solidBlocks = 0.0;
+        for (double t = 0.65; t < maxDist; t += OCCLUSION_STEP) {
+            int bx = Mth.floor(origin.x + dx * t);
+            int by = Mth.floor(origin.y + dy * t);
+            int bz = Mth.floor(origin.z + dz * t);
+            long packed = BlockPos.asLong(bx, by, bz);
+            if (packed == lastPacked) {
+                continue;
+            }
+            lastPacked = packed;
+            pos.set(bx, by, bz);
+            if (!level.isLoaded(pos)) {
+                break;
+            }
+            BlockState state = level.getBlockState(pos);
+            if (state.getCollisionShape(level, pos).isEmpty()) {
+                continue;
+            }
+            solidBlocks += state.canOcclude() ? 1.0 : 0.35;
+            if (solidBlocks >= 8.0) {
+                break;
+            }
+        }
+        return occlusionFactor(solidBlocks);
     }
 
     private static float measureEnclosure(ClientLevel level, double x, double y, double z) {

@@ -90,4 +90,24 @@ class ExplosionSoundsTest {
         assertTrue(nearHeavy > farHeavy && farHeavy > 0.05F, "expected falling debris falloff");
         assertEquals(0.0F, beyond, 1.0e-5F);
     }
+
+    @Test
+    void wallOcclusionAttenuatesAndLowersPitchSmoothlyWithoutMutingBass() {
+        assertEquals(0.0F, ExplosionSounds.occlusionFactor(0.0), 1.0e-5F);
+        assertEquals(1.0F, ExplosionSounds.occlusionGainScale(0.0F), 1.0e-5F);
+        assertEquals(1.0F, ExplosionSounds.occlusionPitchScale(0.0F), 1.0e-5F);
+
+        float oneWall = ExplosionSounds.occlusionFactor(1.0);
+        float bunkerWall = ExplosionSounds.occlusionFactor(4.0);
+        float deepCave = ExplosionSounds.occlusionFactor(10.0);
+
+        assertTrue(oneWall > 0.25F && oneWall < 0.45F, "1 block wall occlusion: " + oneWall);
+        assertTrue(bunkerWall > oneWall && bunkerWall > 0.75F, "4 block bunker occlusion: " + bunkerWall);
+        assertTrue(deepCave > bunkerWall && deepCave <= 1.0F);
+
+        assertTrue(ExplosionSounds.occlusionGainScale(bunkerWall) < ExplosionSounds.occlusionGainScale(oneWall));
+        assertTrue(ExplosionSounds.occlusionGainScale(1.0F) >= 0.40F, "thick wall must still transmit low rumble");
+        assertTrue(ExplosionSounds.occlusionPitchScale(bunkerWall) < ExplosionSounds.occlusionPitchScale(oneWall));
+        assertTrue(ExplosionSounds.occlusionPitchScale(1.0F) >= 0.75F);
+    }
 }

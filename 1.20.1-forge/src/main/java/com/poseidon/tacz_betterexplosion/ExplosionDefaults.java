@@ -31,6 +31,9 @@ public final class ExplosionDefaults {
     public static final double SOUND_VOLUME = 1.0;
     public static final boolean EAR_MUFFLE = true;
     public static final double EAR_MUFFLE_DUCK = 0.12;
+    public static final boolean DYNAMIC_LIGHT = true;
+    public static final boolean SOUND_OCCLUSION = true;
+    public static final boolean LINGERING_AFTERMATH = true;
 
     private ExplosionDefaults() {
     }

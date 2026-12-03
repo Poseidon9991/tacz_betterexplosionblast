@@ -8,7 +8,9 @@
         "ExplodeUtilMixin",
         "EntityMixin",
         "EntityTypeMixin",
-        "EntityKineticBulletMixin"
+        "EntityKineticBulletMixin",
+        "LightEngineAccessor",
+        "BlockLightEngineMixin"
     ],
     "injectors": {
         "defaultRequire": 1

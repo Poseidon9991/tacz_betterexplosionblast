@@ -91,6 +91,13 @@ bullet's direction to break ties on edges) shapes the effect:
 - Ceiling: smoke is pressed against the ceiling and spreads flat along it (no buoyancy), a ring on the ceiling, dust sinking and chunks raining down.
 - Air (entity hit or timed fuse): spherical burst, full-sphere shrapnel, ground dust only when the ground is close below.
 
+Additional client-side layers:
+
+- **Dynamic flash lighting**: brief client-only block light emitted at the flash point (works with vanilla lighting, Embeddium, and Oculus shaders without touching server blocks).
+- **Material-specific impact**: metal triggers extra ricochet sparks, snow/ice throws up white powder and snowflake mist, wood adds burning embers, and soil/sand kicks up thicker dust.
+- **Lingering aftermath**: larger blasts leave slow smoldering heat-smoke wisps and embers over the crater (or delayed bubble streams underwater) for a few seconds.
+- **Wall-occluded audio**: explosions behind solid walls or terrain are muffled, lower-pitched, and skip close-range ear ringing.
+
 ## Config
 Forge generates two files. The server file lives in each world's `serverconfig` folder, the client file in the `config` folder.
 
@@ -118,6 +125,9 @@ Forge generates two files. The server file lives in each world's `serverconfig` 
 | `soundVolume` | 1.0 | 0.0–2.0 | Volume multiplier for explosion and rocket flight sounds |
 | `earMuffle` | true | — | Brief deafening and ear ringing when a blast goes off close to you |
 | `earMuffleDuck` | 0.12 | 0.0–1.0 | How deep the ear muffle ducks other sounds (0 = silence) |
+| `dynamicLight` | true | — | Briefly emit client-side dynamic block light at the blast flash |
+| `soundOcclusion` | true | — | Muffle and attenuate explosion audio behind solid walls or terrain |
+| `lingeringAftermath` | true | — | Spawn slow smoldering embers and heat-smoke wisps after larger blasts |
 
 `quality = "MEDIUM"` in `config/tacz_betterexplosion-client.toml` reloads on file save; no restart needed.
 

@@ -70,6 +70,18 @@ public final class ClientConfig {
             .comment("How deep the ear muffle ducks other sounds (0 = silence, 1 = no ducking).")
             .defineInRange("earMuffleDuck", ExplosionDefaults.EAR_MUFFLE_DUCK, 0.0, 1.0);
 
+    public static final ForgeConfigSpec.BooleanValue DYNAMIC_LIGHT = BUILDER
+            .comment("Briefly emit real client-side dynamic block light at the blast flash to illuminate dark areas and caves.")
+            .define("dynamicLight", ExplosionDefaults.DYNAMIC_LIGHT);
+
+    public static final ForgeConfigSpec.BooleanValue SOUND_OCCLUSION = BUILDER
+            .comment("Muffle and attenuate explosion audio when solid walls or terrain lie between the blast and the listener.")
+            .define("soundOcclusion", ExplosionDefaults.SOUND_OCCLUSION);
+
+    public static final ForgeConfigSpec.BooleanValue LINGERING_AFTERMATH = BUILDER
+            .comment("Spawn slow smoldering embers and heat-smoke wisps over the crater for a few seconds after larger blasts.")
+            .define("lingeringAftermath", ExplosionDefaults.LINGERING_AFTERMATH);
+
     public static final ForgeConfigSpec SPEC = BUILDER.build();
 
     public static Quality quality() {
@@ -126,5 +138,17 @@ public final class ClientConfig {
 
     public static double earMuffleDuck() {
         return !SPEC.isLoaded() ? ExplosionDefaults.EAR_MUFFLE_DUCK : EAR_MUFFLE_DUCK.get();
+    }
+
+    public static boolean dynamicLight() {
+        return !SPEC.isLoaded() ? ExplosionDefaults.DYNAMIC_LIGHT : DYNAMIC_LIGHT.get();
+    }
+
+    public static boolean soundOcclusion() {
+        return !SPEC.isLoaded() ? ExplosionDefaults.SOUND_OCCLUSION : SOUND_OCCLUSION.get();
+    }
+
+    public static boolean lingeringAftermath() {
+        return !SPEC.isLoaded() ? ExplosionDefaults.LINGERING_AFTERMATH : LINGERING_AFTERMATH.get();
     }
 }

@@ -1,6 +1,7 @@
 package com.poseidon.tacz_betterexplosion.client;
 
 import com.poseidon.tacz_betterexplosion.TaczBetterExplosion;
+import com.poseidon.tacz_betterexplosion.client.fx.BlastFlashLight;
 import com.poseidon.tacz_betterexplosion.client.fx.FxState;
 import com.poseidon.tacz_betterexplosion.client.fx.ScreenFlash;
 import com.poseidon.tacz_betterexplosion.client.fx.ScreenShake;
@@ -27,6 +28,7 @@ public final class ClientEvents {
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase == TickEvent.Phase.END) {
             FxState.tick();
+            BlastFlashLight.tick();
             ClientRocketHandler.tick();
             EarMuffle.tick();
         }
@@ -66,6 +68,7 @@ public final class ClientEvents {
 
     private static void clearFxState() {
         FxState.reset();
+        BlastFlashLight.clear();
         ScreenShake.clear();
         ScreenFlash.clear();
         ClientRocketHandler.clear();
